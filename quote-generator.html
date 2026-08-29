@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Random Quote Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body class="bg-slate-50">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState } = React;
+
+const QUOTES = [
+  { text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
+  { text: "Life is what happens when you're busy making other plans.", author: "John Lennon" },
+  { text: "In the middle of every difficulty lies opportunity.", author: "Albert Einstein" },
+  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" },
+  { text: "The future belongs to those who believe in the beauty of their dreams.", author: "Eleanor Roosevelt" },
+  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill" },
+  { text: "Do not go where the path may lead, go instead where there is no path and leave a trail.", author: "Ralph Waldo Emerson" },
+  { text: "The best way to predict the future is to create it.", author: "Peter Drucker" },
+  { text: "Simplicity is the ultimate sophistication.", author: "Leonardo da Vinci" },
+  { text: "You miss 100% of the shots you don't take.", author: "Wayne Gretzky" },
+  { text: "Whether you think you can or you think you can't, you're right.", author: "Henry Ford" },
+  { text: "The journey of a thousand miles begins with a single step.", author: "Lao Tzu" },
+  { text: "It does not matter how slowly you go as long as you do not stop.", author: "Confucius" },
+  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt" },
+  { text: "What we think, we become.", author: "Buddha" },
+];
+
+function getRandomIndex(excludeIndex, length) {
+  if (length <= 1) return 0;
+  let next;
+  do {
+    next = Math.floor(Math.random() * length);
+  } while (next === excludeIndex);
+  return next;
+}
+
+function QuoteApp() {
+  const [index, setIndex] = useState(() => Math.floor(Math.random() * QUOTES.length));
+  const current = QUOTES[index];
+
+  function showNewQuote() {
+    setIndex((prev) => getRandomIndex(prev, QUOTES.length));
+  }
+
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center p-6">
+      <div className="w-full max-w-lg">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center">
+          <span className="text-5xl text-indigo-300 leading-none">&ldquo;</span>
+          <p className="text-xl text-slate-800 leading-relaxed mt-2 mb-6">
+            {current.text}
+          </p>
+          <p className="text-sm font-medium text-indigo-500 tracking-wide">
+            — {current.author}
+          </p>
+        </div>
+
+        <div className="flex justify-center mt-6">
+          <button
+            onClick={showNewQuote}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-6 py-2.5 rounded-lg transition-colors"
+          >
+            New Quote
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<QuoteApp />);
+</script>
+</body>
+</html>
