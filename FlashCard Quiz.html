@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Engineering & App Development Flashcards</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body class="bg-slate-50">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState } = React;
+
+const STARTER_CARDS = [
+  { id: 1, question: "What does API stand for, and what is it?", answer: "Application Programming Interface — a set of rules that lets two software systems talk to each other." },
+  { id: 2, question: "What is CI/CD?", answer: "Continuous Integration and Continuous Deployment/Delivery — automatically building, testing, and releasing code changes as they're committed." },
+  { id: 3, question: "What does MVP mean in app development?", answer: "Minimum Viable Product — the simplest working version of a product, with just enough features to release and gather user feedback." },
+  { id: 4, question: "What is version control?", answer: "A system (like Git) that tracks changes to code over time, letting teams collaborate and roll back to earlier versions." },
+  { id: 5, question: "What's the difference between frontend and backend?", answer: "Frontend is the user-facing part of an app (what you see and interact with); backend handles server logic, databases, and data processing behind the scenes." },
+  { id: 6, question: "What is a REST API?", answer: "An API design style that uses standard HTTP methods (GET, POST, PUT, DELETE) to create, read, update, and delete resources." },
+  { id: 7, question: "What is a repository (repo)?", answer: "A storage location for a project's code and its full version history, often hosted on platforms like GitHub." },
+  { id: 8, question: "What does it mean to 'deploy' an app?", answer: "Publishing an app to a live server or hosting platform so real users can access it." },
+  { id: 9, question: "What is a framework in software development?", answer: "A pre-built collection of tools, libraries, and conventions (like React or Django) that helps developers build applications faster and more consistently." },
+  { id: 10, question: "What is debugging?", answer: "The process of finding and fixing errors, or 'bugs', in a program's code." },
+];
+
+function FlashcardApp() {
+  const [cards, setCards] = useState(STARTER_CARDS);
+  const [index, setIndex] = useState(0);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [mode, setMode] = useState("study");
+  const [formQuestion, setFormQuestion] = useState("");
+  const [formAnswer, setFormAnswer] = useState("");
+  const [nextId, setNextId] = useState(11);
+
+  const hasCards = cards.length > 0;
+  const current = hasCards ? cards[index] : null;
+
+  function goNext() {
+    if (!hasCards) return;
+    setShowAnswer(false);
+    setIndex((i) => (i + 1) % cards.length);
+  }
+
+  function goPrev() {
+    if (!hasCards) return;
+    setShowAnswer(false);
+    setIndex((i) => (i - 1 + cards.length) % cards.length);
+  }
+
+  function openAdd() {
+    setFormQuestion("");
+    setFormAnswer("");
+    setMode("add");
+  }
+
+  function openEdit() {
+    if (!current) return;
+    setFormQuestion(current.question);
+    setFormAnswer(current.answer);
+    setMode("edit");
+  }
+
+  function cancelForm() {
+    setMode("study");
+  }
+
+  function saveForm() {
+    const q = formQuestion.trim();
+    const a = formAnswer.trim();
+    if (!q || !a) return;
+
+    if (mode === "add") {
+      const newCard = { id: nextId, question: q, answer: a };
+      setCards((prev) => [...prev, newCard]);
+      setNextId((n) => n + 1);
+      setIndex(cards.length);
+    } else if (mode === "edit" && current) {
+      setCards((prev) =>
+        prev.map((c) => (c.id === current.id ? { ...c, question: q, answer: a } : c))
+      );
+    }
+    setShowAnswer(false);
+    setMode("study");
+  }
+
+  function deleteCurrent() {
+    if (!current) return;
+    const deletedIndex = index;
+    setCards((prev) => prev.filter((c) => c.id !== current.id));
+    setShowAnswer(false);
+    setIndex((prevIndex) => {
+      const newLength = cards.length - 1;
+      if (newLength <= 0) return 0;
+      return deletedIndex >= newLength ? newLength - 1 : deletedIndex;
+    });
+  }
+
+  return (
+    <div className="min-h-screen w-full flex items-center justify-center p-6">
+      <div className="w-full max-w-xl">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-800">Engineering & App Dev Flashcards</h1>
+            <p className="text-sm text-slate-500">
+              {hasCards ? `Card ${index + 1} of ${cards.length}` : "No cards yet"}
+            </p>
+          </div>
+          {mode === "study" && (
+            <button
+              onClick={openAdd}
+              className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+            >
+              + Add card
+            </button>
+          )}
+        </div>
+
+        {(mode === "add" || mode === "edit") && (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-4">
+            <h2 className="text-base font-semibold text-slate-800 mb-4">
+              {mode === "add" ? "Add a new flashcard" : "Edit flashcard"}
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Question</label>
+                <textarea
+                  value={formQuestion}
+                  onChange={(e) => setFormQuestion(e.target.value)}
+                  rows={2}
+                  className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  placeholder="Type the question..."
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Answer</label>
+                <textarea
+                  value={formAnswer}
+                  onChange={(e) => setFormAnswer(e.target.value)}
+                  rows={2}
+                  className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  placeholder="Type the answer..."
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button
+                onClick={cancelForm}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={saveForm}
+                disabled={!formQuestion.trim() || !formAnswer.trim()}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 transition-colors"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === "study" && (
+          <React.Fragment>
+            {hasCards ? (
+              <div
+                onClick={() => setShowAnswer((s) => !s)}
+                className="cursor-pointer bg-white rounded-2xl shadow-sm border border-slate-200 min-h-[260px] flex flex-col items-center justify-center text-center p-8 mb-5 hover:shadow-md transition-shadow"
+              >
+                <span className="text-xs font-semibold tracking-wide text-indigo-500 uppercase mb-3">
+                  {showAnswer ? "Answer" : "Question"}
+                </span>
+                <p className="text-lg text-slate-800 leading-relaxed">
+                  {showAnswer ? current.answer : current.question}
+                </p>
+                <span className="text-xs text-slate-400 mt-5">Tap the card to flip</span>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl shadow-sm border border-slate-200 min-h-[260px] flex flex-col items-center justify-center text-center p-8 mb-5 text-slate-500">
+                <p className="mb-4">You don't have any flashcards yet.</p>
+                <button
+                  onClick={openAdd}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+                >
+                  + Add your first card
+                </button>
+              </div>
+            )}
+
+            {hasCards && (
+              <React.Fragment>
+                <div className="flex justify-center mb-5">
+                  <button
+                    onClick={() => setShowAnswer((s) => !s)}
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-indigo-600 border border-indigo-200 hover:bg-indigo-50 transition-colors"
+                  >
+                    {showAnswer ? "Show question" : "Show answer"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between mb-5">
+                  <button
+                    onClick={goPrev}
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition-colors"
+                  >
+                    ← Previous
+                  </button>
+                  <button
+                    onClick={goNext}
+                    className="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition-colors"
+                  >
+                    Next →
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    onClick={openEdit}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 transition-colors"
+                  >
+                    ✎ Edit
+                  </button>
+                  <button
+                    onClick={deleteCurrent}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-500 hover:bg-red-50 transition-colors"
+                  >
+                    🗑 Delete
+                  </button>
+                </div>
+              </React.Fragment>
+            )}
+          </React.Fragment>
+        )}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<FlashcardApp />);
+</script>
+</body>
+</html>
