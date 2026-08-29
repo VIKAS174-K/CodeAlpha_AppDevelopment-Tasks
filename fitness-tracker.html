@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fitness Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+</style>
+</head>
+<body class="bg-slate-50">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const STORAGE_KEY = "fitnessTrackerData";
+const GOALS = { steps: 10000, calories: 500, minutes: 30 };
+const EXERCISE_TYPES = ["Running", "Walking", "Cycling", "Strength Training", "Yoga", "Swimming", "Sports", "Other"];
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveData(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {
+    // storage full or unavailable — fail silently, app still works in-memory for this session
+  }
+}
+
+function getLastNDays(n) {
+  const days = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+function dayTotals(dayEntry) {
+  if (!dayEntry) return { steps: 0, calories: 0, minutes: 0, activities: [] };
+  const activities = dayEntry.activities || [];
+  const calories = activities.reduce((sum, a) => sum + Number(a.calories || 0), 0);
+  const minutes = activities.reduce((sum, a) => sum + Number(a.duration || 0), 0);
+  return { steps: dayEntry.steps || 0, calories, minutes, activities };
+}
+
+function ProgressBar({ label, value, goal, unit, color }) {
+  const pct = goal > 0 ? Math.min(100, Math.round((value / goal) * 100)) : 0;
+  return (
+    <div className="mb-4 last:mb-0">
+      <div className="flex justify-between items-baseline mb-1">
+        <span className="text-sm font-medium text-slate-700">{label}</span>
+        <span className="text-xs text-slate-500">{value} / {goal} {unit}</span>
+      </div>
+      <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+        <div
+          className="h-full rounded-full transition-all"
+          style={{ width: pct + "%", backgroundColor: color }}
+        ></div>
+      </div>
+    </div>
+  );
+}
+
+function WeeklyBarChart({ days, values, color, unitLabel }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div>
+      <div className="flex items-end gap-2 h-32">
+        {days.map((day, i) => {
+          const heightPct = Math.max(2, Math.round((values[i] / max) * 100));
+          return (
+            <div key={day} className="flex-1 flex flex-col items-center justify-end h-full">
+              <span className="text-[10px] text-slate-500 mb-1">{values[i] > 0 ? values[i] : ""}</span>
+              <div
+                className="w-full rounded-t-md transition-all"
+                style={{ height: heightPct + "%", backgroundColor: color, minHeight: "4px" }}
+              ></div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-2 mt-2">
+        {days.map((day) => (
+          <div key={day} className="flex-1 text-center text-[10px] text-slate-400">
+            {new Date(day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FitnessTracker() {
+  const [data, setData] = useState(() => loadData());
+  const [stepsInput, setStepsInput] = useState("");
+  const [formType, setFormType] = useState(EXERCISE_TYPES[0]);
+  const [formDuration, setFormDuration] = useState("");
+  const [formCalories, setFormCalories] = useState("");
+
+  useEffect(() => {
+    saveData(data);
+  }, [data]);
+
+  const today = todayKey();
+  const todayEntry = data[today];
+  const todayTotals = dayTotals(todayEntry);
+
+  const last7Days = getLastNDays(7);
+  const weeklySteps = last7Days.map((d) => dayTotals(data[d]).steps);
+  const weeklyCalories = last7Days.map((d) => dayTotals(data[d]).calories);
+  const weeklyTotalCalories = weeklyCalories.reduce((a, b) => a + b, 0);
+  const weeklyTotalSteps = weeklySteps.reduce((a, b) => a + b, 0);
+
+  function updateSteps() {
+    const val = Number(stepsInput);
+    if (!stepsInput || isNaN(val) || val < 0) return;
+    setData((prev) => {
+      const existing = prev[today] || { steps: 0, activities: [] };
+      return { ...prev, [today]: { ...existing, steps: val } };
+    });
+    setStepsInput("");
+  }
+
+  function logActivity() {
+    const duration = Number(formDuration);
+    const calories = Number(formCalories);
+    if (!formType || !duration || duration <= 0 || isNaN(calories) || calories < 0) return;
+
+    setData((prev) => {
+      const existing = prev[today] || { steps: 0, activities: [] };
+      const newActivity = {
+        id: Date.now(),
+        type: formType,
+        duration,
+        calories,
+      };
+      return {
+        ...prev,
+        [today]: { ...existing, activities: [...existing.activities, newActivity] },
+      };
+    });
+    setFormDuration("");
+    setFormCalories("");
+  }
+
+  function deleteActivity(id) {
+    setData((prev) => {
+      const existing = prev[today];
+      if (!existing) return prev;
+      return {
+        ...prev,
+        [today]: { ...existing, activities: existing.activities.filter((a) => a.id !== id) },
+      };
+    });
+  }
+
+  return (
+    <div className="min-h-screen w-full p-6">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-2xl font-bold text-slate-800 mb-1">Fitness Tracker</h1>
+        <p className="text-sm text-slate-500 mb-6">
+          {new Date().toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+        </p>
+
+        {/* Today's summary / progress bars */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-5">
+          <h2 className="text-base font-semibold text-slate-800 mb-4">Today's Progress</h2>
+          <ProgressBar label="Steps" value={todayTotals.steps} goal={GOALS.steps} unit="steps" color="#6366f1" />
+          <ProgressBar label="Calories Burned" value={todayTotals.calories} goal={GOALS.calories} unit="kcal" color="#f97316" />
+          <ProgressBar label="Active Minutes" value={todayTotals.minutes} goal={GOALS.minutes} unit="min" color="#10b981" />
+        </div>
+
+        {/* Log steps */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-5">
+          <h2 className="text-base font-semibold text-slate-800 mb-3">Update Today's Steps</h2>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min="0"
+              value={stepsInput}
+              onChange={(e) => setStepsInput(e.target.value)}
+              placeholder={`Current: ${todayTotals.steps} steps`}
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+            <button
+              onClick={updateSteps}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+            >
+              Update
+            </button>
+          </div>
+        </div>
+
+        {/* Log activity */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-5">
+          <h2 className="text-base font-semibold text-slate-800 mb-3">Log a Workout</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+            <select
+              value={formType}
+              onChange={(e) => setFormType(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            >
+              {EXERCISE_TYPES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min="0"
+              value={formDuration}
+              onChange={(e) => setFormDuration(e.target.value)}
+              placeholder="Duration (min)"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+            <input
+              type="number"
+              min="0"
+              value={formCalories}
+              onChange={(e) => setFormCalories(e.target.value)}
+              placeholder="Calories burned"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            />
+          </div>
+          <button
+            onClick={logActivity}
+            disabled={!formDuration || !formCalories}
+            className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+          >
+            + Log Activity
+          </button>
+
+          {todayTotals.activities.length > 0 && (
+            <div className="mt-4 space-y-2">
+              {todayTotals.activities.map((a) => (
+                <div key={a.id} className="flex items-center justify-between bg-slate-50 rounded-lg px-3 py-2">
+                  <div className="text-sm text-slate-700">
+                    <span className="font-medium">{a.type}</span>
+                    <span className="text-slate-400"> · {a.duration} min · {a.calories} kcal</span>
+                  </div>
+                  <button
+                    onClick={() => deleteActivity(a.id)}
+                    className="text-xs text-red-500 hover:text-red-700"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Weekly dashboard */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 mb-5">
+          <h2 className="text-base font-semibold text-slate-800 mb-1">Weekly Overview</h2>
+          <p className="text-xs text-slate-500 mb-4">
+            {weeklyTotalSteps.toLocaleString()} steps · {weeklyTotalCalories.toLocaleString()} kcal burned this week
+          </p>
+
+          <p className="text-xs font-medium text-slate-500 mb-2">Steps per day</p>
+          <WeeklyBarChart days={last7Days} values={weeklySteps} color="#6366f1" />
+
+          <p className="text-xs font-medium text-slate-500 mt-6 mb-2">Calories burned per day</p>
+          <WeeklyBarChart days={last7Days} values={weeklyCalories} color="#f97316" />
+        </div>
+
+        <p className="text-center text-xs text-slate-400">
+          Data is saved automatically in your browser's local storage.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<FitnessTracker />);
+</script>
+</body>
+</html>
